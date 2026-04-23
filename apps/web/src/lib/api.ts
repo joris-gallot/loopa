@@ -5,11 +5,15 @@ export type LoopGeometry = {
   coordinates: [number, number][]
 }
 
-export type LoopResult = {
+export type LoopCandidate = {
+  id: number
   geometry: LoopGeometry
   distanceMeters: number
   durationSeconds: number
-  candidatesEvaluated: number
+}
+
+export type LoopResult = {
+  candidates: LoopCandidate[]
 }
 
 export type Bbox = [number, number, number, number]

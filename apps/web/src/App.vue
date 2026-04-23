@@ -5,19 +5,25 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
-import { generateLoop, type LoopResult } from '@/lib/api'
+import { generateLoop, type LoopCandidate } from '@/lib/api'
 
 const start = ref<{ lat: number; lng: number } | null>(null)
 const distance = ref<number[]>([5000])
 const loading = ref(false)
-const result = ref<LoopResult | null>(null)
+const candidates = ref<LoopCandidate[]>([])
+const selectedId = ref<number | null>(null)
 const error = ref<string | null>(null)
 
 const distanceLabel = computed(() => formatKm(distance.value[0] ?? 0))
 
+const selected = computed(
+  () => candidates.value.find((c) => c.id === selectedId.value) ?? null,
+)
+
 function onPick(point: { lat: number; lng: number }) {
   start.value = point
-  result.value = null
+  candidates.value = []
+  selectedId.value = null
   error.value = null
 }
 
@@ -27,11 +33,14 @@ async function onGenerate() {
   if (!s || !d) return
   loading.value = true
   error.value = null
-  result.value = null
+  candidates.value = []
+  selectedId.value = null
   try {
-    result.value = await generateLoop({ lat: s.lat, lng: s.lng, distanceMeters: d })
+    const result = await generateLoop({ lat: s.lat, lng: s.lng, distanceMeters: d })
+    candidates.value = result.candidates
+    selectedId.value = result.candidates[0]?.id ?? null
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Erreur inconnue'
+    error.value = err instanceof Error ? err.message : 'Unknown error'
   } finally {
     loading.value = false
   }
@@ -52,15 +61,15 @@ function formatDuration(s: number) {
 
 <template>
   <div class="relative h-screen w-screen overflow-hidden">
-    <LoopMap :start="start" :route="result?.geometry ?? null" @pick="onPick" />
+    <LoopMap :start="start" :route="selected?.geometry ?? null" @pick="onPick" />
 
-    <Card class="absolute left-4 top-4 z-10 w-[340px] shadow-xl">
+    <Card class="absolute left-4 top-4 z-10 w-90 shadow-xl">
       <CardHeader>
         <CardTitle>Loopa</CardTitle>
       </CardHeader>
       <CardContent class="space-y-5">
         <p class="text-sm text-muted-foreground">
-          Clique sur la carte pour choisir ton point de départ, puis génère une boucle.
+          Click the map to choose your starting point, then generate loops.
         </p>
 
         <div class="space-y-2">
@@ -72,24 +81,35 @@ function formatDuration(s: number) {
         </div>
 
         <Button class="w-full" :disabled="!start || loading" @click="onGenerate">
-          {{ loading ? 'Génération…' : 'Générer une boucle' }}
+          {{ loading ? 'Generating…' : 'Generate loops' }}
         </Button>
 
         <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
 
-        <div v-if="result" class="space-y-1 rounded-md border p-3 text-sm">
-          <div class="flex justify-between">
-            <span class="text-muted-foreground">Distance réelle</span>
-            <span class="font-medium">{{ formatKm(result.distanceMeters) }}</span>
+        <div v-if="candidates.length" class="space-y-2">
+          <div class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {{ candidates.length }} loops
           </div>
-          <div class="flex justify-between">
-            <span class="text-muted-foreground">Durée estimée</span>
-            <span class="font-medium">{{ formatDuration(result.durationSeconds) }}</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-muted-foreground">Candidats évalués</span>
-            <span class="font-medium">{{ result.candidatesEvaluated }}</span>
-          </div>
+          <ul class="space-y-1.5">
+            <li v-for="(c, i) in candidates" :key="c.id">
+              <button
+                type="button"
+                class="flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
+                :class="
+                  c.id === selectedId
+                    ? 'border-primary bg-accent'
+                    : 'border-border'
+                "
+                @click="selectedId = c.id"
+              >
+                <span class="font-medium">Loop {{ i + 1 }}</span>
+                <span class="flex gap-3 text-muted-foreground">
+                  <span>{{ formatKm(c.distanceMeters) }}</span>
+                  <span>{{ formatDuration(c.durationSeconds) }}</span>
+                </span>
+              </button>
+            </li>
+          </ul>
         </div>
       </CardContent>
     </Card>

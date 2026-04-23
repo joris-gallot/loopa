@@ -11,11 +11,15 @@ type GraphHopperResponse = {
   message?: string
 }
 
-export type LoopResult = {
+export type LoopCandidate = {
+  id: number
   geometry: LineString
   distanceMeters: number
   durationSeconds: number
-  candidatesEvaluated: number
+}
+
+export type LoopResult = {
+  candidates: LoopCandidate[]
 }
 
 type FetchArgs = {
@@ -43,10 +47,10 @@ async function fetchCandidate({ lat, lng, distanceMeters, seed }: FetchArgs) {
   const path = data.paths?.[0]
   if (!path) return null
   return {
+    id: seed,
     geometry: path.points,
     distanceMeters: path.distance,
     durationSeconds: path.time / 1000,
-    seed,
   }
 }
 
@@ -69,7 +73,7 @@ export async function generateLoop({
   lat,
   lng,
   distanceMeters,
-  candidateCount = 4,
+  candidateCount = 6,
 }: {
   lat: number
   lng: number
@@ -86,14 +90,10 @@ export async function generateLoop({
     throw new Error('GraphHopper returned no valid round-trip candidate')
   }
 
-  const best = candidates.reduce((a, b) =>
-    Math.abs(a.distanceMeters - distanceMeters) <= Math.abs(b.distanceMeters - distanceMeters) ? a : b,
+  candidates.sort(
+    (a, b) =>
+      Math.abs(a.distanceMeters - distanceMeters) - Math.abs(b.distanceMeters - distanceMeters),
   )
 
-  return {
-    geometry: best.geometry,
-    distanceMeters: best.distanceMeters,
-    durationSeconds: best.durationSeconds,
-    candidatesEvaluated: candidates.length,
-  }
+  return { candidates }
 }
