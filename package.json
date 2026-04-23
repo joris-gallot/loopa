@@ -1,0 +1,12 @@
+{
+  "name": "loopa",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm --filter \"./apps/*\" build",
+    "api": "pnpm --filter @loopa/api dev",
+    "web": "pnpm --filter @loopa/web dev"
+  },
+  "packageManager": "pnpm@10.33.0"
+}

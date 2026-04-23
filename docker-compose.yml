@@ -1,0 +1,26 @@
+services:
+  graphhopper:
+    image: eclipse-temurin:21-jre
+    container_name: loopa-graphhopper
+    ports:
+      - "8989:8989"
+    working_dir: /data
+    volumes:
+      - ./docker/graphhopper/data:/data
+      - ./docker/graphhopper/config.yml:/data/config.yml:ro
+    command:
+      - java
+      - -Xms2g
+      - -Xmx4g
+      - -Ddw.graphhopper.datareader.file=/data/rhone-alpes-latest.osm.pbf
+      - -Ddw.graphhopper.graph.location=/data/graph-cache
+      - -jar
+      - /data/graphhopper-web-11.0.jar
+      - server
+      - /data/config.yml
+    healthcheck:
+      test: ["CMD", "sh", "-c", "wget -qO- http://localhost:8989/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
