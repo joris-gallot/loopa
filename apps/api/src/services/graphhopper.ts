@@ -54,21 +54,6 @@ async function fetchCandidate({ lat, lng, distanceMeters, seed }: FetchArgs) {
   }
 }
 
-export type Bbox = [number, number, number, number]
-
-export async function fetchBbox(): Promise<Bbox> {
-  const url = new URL(`${env.GRAPHHOPPER_URL}/info`)
-  const res = await fetch(url)
-  if (!res.ok) {
-    throw new Error(`GraphHopper /info failed: ${res.status}`)
-  }
-  const data = (await res.json()) as { bbox?: Bbox }
-  if (!data.bbox || data.bbox.length !== 4) {
-    throw new Error('GraphHopper /info did not return a bbox')
-  }
-  return data.bbox
-}
-
 export async function generateLoop({
   lat,
   lng,

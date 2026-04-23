@@ -16,16 +16,6 @@ export type LoopResult = {
   candidates: LoopCandidate[]
 }
 
-export type Bbox = [number, number, number, number]
-
-export async function fetchInfo(): Promise<{ bbox: Bbox }> {
-  const res = await fetch(`${env.VITE_API_URL}/info`)
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`)
-  }
-  return (await res.json()) as { bbox: Bbox }
-}
-
 export async function generateLoop(input: {
   lat: number
   lng: number

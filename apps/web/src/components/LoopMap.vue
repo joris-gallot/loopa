@@ -2,8 +2,12 @@
 import maplibregl, { type Map as MLMap, type Marker } from 'maplibre-gl'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { fetchInfo, type Bbox, type LoopGeometry } from '@/lib/api'
+import type { LoopGeometry } from '@/lib/api'
 import { env } from '@/lib/env'
+
+type PolygonOrMulti =
+  | { type: 'Polygon'; coordinates: number[][][] }
+  | { type: 'MultiPolygon'; coordinates: number[][][][] }
 
 const props = defineProps<{
   start: { lat: number; lng: number } | null
@@ -37,47 +41,68 @@ onMounted(() => {
     emit('pick', { lat: e.lngLat.lat, lng: e.lngLat.lng })
   })
 
-  fetchInfo()
-    .then(({ bbox }) => {
-      if (!map) return
+  fetch('/rhone-alpes.geojson')
+    .then((r) => r.json())
+    .then((fc: { features: { geometry: PolygonOrMulti }[] }) => {
+      const geom = fc.features[0]?.geometry
+      if (!geom || !map) return
       if (map.isStyleLoaded()) {
-        drawZone(bbox)
+        drawZone(geom)
       } else {
-        map.once('load', () => drawZone(bbox))
+        map.once('load', () => drawZone(geom))
       }
     })
     .catch((err) => {
-      console.warn('[loopa] could not fetch routing zone:', err)
+      console.warn('[loopa] could not load zone geojson:', err)
     })
 })
 
-function drawZone(bbox: Bbox) {
+function outerRings(geom: PolygonOrMulti): number[][][] {
+  return geom.type === 'Polygon' ? [geom.coordinates[0]!] : geom.coordinates.map((p) => p[0]!)
+}
+
+function bboxOf(rings: number[][][]): [number, number, number, number] {
+  let minLng = Infinity
+  let minLat = Infinity
+  let maxLng = -Infinity
+  let maxLat = -Infinity
+  for (const ring of rings) {
+    for (const [lng, lat] of ring) {
+      if (lng! < minLng) minLng = lng!
+      if (lng! > maxLng) maxLng = lng!
+      if (lat! < minLat) minLat = lat!
+      if (lat! > maxLat) maxLat = lat!
+    }
+  }
+  return [minLng, minLat, maxLng, maxLat]
+}
+
+function drawZone(geom: PolygonOrMulti) {
   if (!map) return
-  const [minLng, minLat, maxLng, maxLat] = bbox
-  const feature = {
+  const rings = outerRings(geom)
+  const worldRing = [
+    [-180, -85],
+    [180, -85],
+    [180, 85],
+    [-180, 85],
+    [-180, -85],
+  ]
+  const maskFeature = {
     type: 'Feature' as const,
     properties: {},
     geometry: {
       type: 'Polygon' as const,
-      coordinates: [
-        [
-          [-180, -85],
-          [180, -85],
-          [180, 85],
-          [-180, 85],
-          [-180, -85],
-        ],
-        [
-          [minLng, minLat],
-          [maxLng, minLat],
-          [maxLng, maxLat],
-          [minLng, maxLat],
-          [minLng, minLat],
-        ],
-      ],
+      coordinates: [worldRing, ...rings],
     },
   }
-  map.addSource(ZONE_SOURCE_ID, { type: 'geojson', data: feature })
+  const borderFeature = {
+    type: 'Feature' as const,
+    properties: {},
+    geometry: geom,
+  }
+
+  map.addSource(ZONE_SOURCE_ID, { type: 'geojson', data: maskFeature })
+  map.addSource(`${ZONE_SOURCE_ID}-border`, { type: 'geojson', data: borderFeature })
   map.addLayer({
     id: ZONE_MASK_LAYER_ID,
     type: 'fill',
@@ -87,13 +112,15 @@ function drawZone(bbox: Bbox) {
   map.addLayer({
     id: ZONE_BORDER_LAYER_ID,
     type: 'line',
-    source: ZONE_SOURCE_ID,
+    source: `${ZONE_SOURCE_ID}-border`,
     paint: {
       'line-color': '#111',
       'line-width': 2,
       'line-dasharray': [3, 2],
     },
   })
+
+  const [minLng, minLat, maxLng, maxLat] = bboxOf(rings)
   map.fitBounds(
     [
       [minLng, minLat],
