@@ -1,8 +1,9 @@
 # Loopa
 
-POC web app that generates walking loops from a start point, parametrized by distance. Returns to the starting point.
+Web app that generates walking loops from a start point, parametrized by distance, returns to the starting point.
 
 **Stack**
+
 - Web: Vue 3 + TypeScript + Tailwind + shadcn-vue, MapLibre map
 - API: Hono (Node), proxies a local GraphHopper instance
 - Routing: self-hosted GraphHopper via Docker (Rhône-Alpes OSM extract)
