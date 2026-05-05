@@ -1,5 +1,5 @@
 const WIKI_API = 'https://fr.wikipedia.org/w/api.php'
-const USER_AGENT = 'Loopa-POC/0.1'
+const USER_AGENT = 'Loopa/0.1'
 
 export type Poi = {
   id: number
