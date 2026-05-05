@@ -2,7 +2,7 @@
 import maplibregl, { type Map as MLMap, type Marker } from 'maplibre-gl'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import type { LoopGeometry } from '@/lib/api'
+import type { LoopGeometry, Poi } from '@/lib/api'
 import { env } from '@/lib/env'
 
 type PolygonOrMulti =
@@ -12,15 +12,19 @@ type PolygonOrMulti =
 const props = defineProps<{
   start: { lat: number; lng: number } | null
   route: LoopGeometry | null
+  pois: Poi[]
+  focusedPoiId: number | null
 }>()
 
 const emit = defineEmits<{
   pick: [{ lat: number; lng: number }]
+  poiClick: [number]
 }>()
 
 const container = ref<HTMLDivElement | null>(null)
 let map: MLMap | null = null
 let marker: Marker | null = null
+let poiMarkers: Marker[] = []
 
 const SOURCE_ID = 'loop-route'
 const LAYER_ID = 'loop-route-line'
@@ -196,6 +200,56 @@ watch(
       drawRoute(route)
     } else {
       map.once('load', () => drawRoute(route))
+    }
+  },
+)
+
+function buildPoiEl(poi: Poi, focused: boolean): HTMLDivElement {
+  const wrapper = document.createElement('div')
+  wrapper.className = 'poi-marker cursor-pointer'
+  wrapper.title = poi.title
+  const inner = document.createElement('div')
+  inner.className = [
+    'flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-semibold shadow transition-transform',
+    focused
+      ? 'border-primary bg-primary text-primary-foreground scale-125'
+      : 'border-white bg-orange-500 text-white hover:scale-110',
+  ].join(' ')
+  inner.textContent = '★'
+  wrapper.appendChild(inner)
+  wrapper.addEventListener('click', (e) => {
+    e.stopPropagation()
+    emit('poiClick', poi.id)
+  })
+  return wrapper
+}
+
+function renderPoiMarkers() {
+  if (!map) return
+  for (const m of poiMarkers) m.remove()
+  poiMarkers = []
+  for (const poi of props.pois) {
+    const el = buildPoiEl(poi, poi.id === props.focusedPoiId)
+    const m = new maplibregl.Marker({ element: el, anchor: 'center' })
+      .setLngLat([poi.lng, poi.lat])
+      .addTo(map)
+    poiMarkers.push(m)
+  }
+}
+
+watch(
+  () => props.pois,
+  () => renderPoiMarkers(),
+)
+
+watch(
+  () => props.focusedPoiId,
+  (id) => {
+    renderPoiMarkers()
+    if (!map || id == null) return
+    const poi = props.pois.find((p) => p.id === id)
+    if (poi) {
+      map.flyTo({ center: [poi.lng, poi.lat], zoom: Math.max(map.getZoom(), 15), duration: 600 })
     }
   },
 )

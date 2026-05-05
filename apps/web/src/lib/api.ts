@@ -16,6 +16,16 @@ export type LoopResult = {
   candidates: LoopCandidate[]
 }
 
+export type Poi = {
+  id: number
+  title: string
+  summary: string | null
+  thumbnail: { url: string; width: number; height: number } | null
+  lat: number
+  lng: number
+  url: string
+}
+
 export async function generateLoop(input: {
   lat: number
   lng: number
@@ -31,4 +41,15 @@ export async function generateLoop(input: {
     throw new Error(body.error ?? `HTTP ${res.status}`)
   }
   return (await res.json()) as LoopResult
+}
+
+export async function fetchPois(geometry: LoopGeometry): Promise<Poi[]> {
+  const res = await fetch(`${env.VITE_API_URL}/pois`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ geometry }),
+  })
+  if (!res.ok) return []
+  const data = (await res.json()) as { pois?: Poi[] }
+  return data.pois ?? []
 }
